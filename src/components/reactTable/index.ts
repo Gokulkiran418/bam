@@ -1,0 +1,1 @@
+export { ReactTable } from '@/components/reactTable/Table';
