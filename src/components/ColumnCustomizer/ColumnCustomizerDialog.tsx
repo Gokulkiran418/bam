@@ -248,7 +248,7 @@ export const ColumnCustomizerDialog: React.FC<ColumnCustomizerDialogProps> = ({
       <DialogContent dividers>
         <SoftBox mb={2}>
           <SoftTypography variant="body2" color="text">
-            Customize which columns appear in the table. Drag to reorder, toggle visibility, or change fields.
+            Customize which columns should appear in the table. Toggle visibility, change columns and reorder the columns.
           </SoftTypography>
         </SoftBox>
 
