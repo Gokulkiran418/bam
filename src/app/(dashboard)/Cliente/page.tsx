@@ -20,6 +20,7 @@ import useSoftUIStore from '@/store/softUIStore';
 import { useClientStore } from '@/store/clientStore';
 import { useColumnStore } from '@/store/columnStore';
 import { useCategoryStore } from '@/store/categoryStore';
+import { useColumnPreferenceStore } from '@/store/columnPreferenceStore';
 import { Client } from '@/service/clientService';
 import SoftBadge from '@/components/SoftBadge';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -32,6 +33,9 @@ import Swal from 'sweetalert2';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import { ColumnCustomizerDialog } from '@/components/ColumnCustomizer/ColumnCustomizerDialog';
+import { DynamicFieldCell } from '@/components/ColumnCustomizer/DynamicFieldCell';
+import SettingsIcon from '@mui/icons-material/Settings';
 
 export default function ClientsPage() {
   const router = useRouter();
@@ -52,11 +56,19 @@ export default function ClientsPage() {
   } = useClientStore();
   const { columns, fetchColumns, getCustomFieldsForClient } = useColumnStore();
   const { fetchCategories, isLoading: isLoadingCategories } = useCategoryStore();
+  const { 
+    preferences, 
+    availableFields, 
+    fetchPreferences, 
+    fetchAvailableFields,
+    isLoading: isLoadingPreferences 
+  } = useColumnPreferenceStore();
 
   const [sort, setSort] = useState<SortingState>([]);
   const [filter, setFilter] = useState<string>('');
   const [showFilters, setShowFilters] = useState(false);
   const [localSearch, setLocalSearch] = useState('');
+  const [showColumnCustomizer, setShowColumnCustomizer] = useState(false);
   // Dialogs removed; navigation used instead
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   // Advanced filter local state (Soft components friendly)
@@ -110,6 +122,8 @@ export default function ClientsPage() {
   useEffect(() => {
     fetchColumns('Client');
     fetchCategories('Client');
+    fetchPreferences('Client');
+    fetchAvailableFields('Client');
   }, []);
 
   useEffect(() => {
@@ -195,166 +209,231 @@ export default function ClientsPage() {
     return (first + last).toUpperCase();
   };
 
-  const cols = useMemo<ColumnDef<Client>[]>(
-    () => [
-      {
-        id: 'client',
-        header: 'Client',
-        cell: (cell) => {
-          const c = cell.row.original;
-          return (
-            <SoftBox display="flex" alignItems="center" sx={{ cursor: 'pointer' }} onClick={() => router.push(`/Cliente/${c.id}`)}>
-              <Avatar sx={{ mr: 2, bgcolor: 'primary.main' }}>
-                {getInitials(c)}
-              </Avatar>
-              <SoftBox>
-                <SoftTypography variant="button" fontWeight="medium">
-                  {c.fullName}
-                </SoftTypography>
-                {c.tags.length > 0 && (
-                  <SoftBox mt={0.5}>
-                    {c.tags.slice(0, 2).map((tag, index) => (
-                      <Chip key={index} label={tag} size="small" sx={{ mr: 0.5, fontSize: '0.7rem' }} />
-                    ))}
-                    {c.tags.length > 2 && (
-                      <Chip label={`+${c.tags.length - 2}`} size="small" variant="outlined" sx={{ fontSize: '0.7rem' }} />
-                    )}
-                  </SoftBox>
-                )}
+  // Helper function to render static column
+  const renderStaticColumn = (config: any): ColumnDef<Client> => {
+    switch (config.fieldKey) {
+      case 'client':
+        return {
+          id: config.id,
+          header: config.displayName,
+          cell: (cell) => {
+            const c = cell.row.original;
+            return (
+              <SoftBox display="flex" alignItems="center" sx={{ cursor: 'pointer' }} onClick={() => router.push(`/Cliente/${c.id}`)}>
+                <Avatar sx={{ mr: 2, bgcolor: 'primary.main' }}>
+                  {getInitials(c)}
+                </Avatar>
+                <SoftBox>
+                  <SoftTypography variant="button" fontWeight="medium">
+                    {c.fullName}
+                  </SoftTypography>
+                  {c.tags.length > 0 && (
+                    <SoftBox mt={0.5}>
+                      {c.tags.slice(0, 2).map((tag, index) => (
+                        <Chip key={index} label={tag} size="small" sx={{ mr: 0.5, fontSize: '0.7rem' }} />
+                      ))}
+                      {c.tags.length > 2 && (
+                        <Chip label={`+${c.tags.length - 2}`} size="small" variant="outlined" sx={{ fontSize: '0.7rem' }} />
+                      )}
+                    </SoftBox>
+                  )}
+                </SoftBox>
               </SoftBox>
-            </SoftBox>
-          );
-        },
-      },
-      {
-        id: 'email',
-        header: 'Email',
-        cell: (cell) => {
-          const c = cell.row.original;
-          return (
-            <SoftBox sx={{ cursor: 'pointer' }} onClick={() => router.push(`/Cliente/${c.id}`)}>
-              <SoftTypography variant="body2">{c.primaryEmail}</SoftTypography>
-            </SoftBox>
-          );
-        },
-      },
-      {
-        id: 'phone',
-        header: 'Phone',
-        cell: (cell) => {
-          const c = cell.row.original;
-          return (
-            <SoftBox sx={{ cursor: 'pointer' }} onClick={() => router.push(`/Cliente/${c.id}`)}>
-              <SoftTypography variant="body2">{c.primaryPhone}</SoftTypography>
-            </SoftBox>
-          );
-        },
-      },
+            );
+          },
+        };
 
-      {
-        id: 'status',
-        header: 'Case Status',
-        cell: (cell) => {
-          const c = cell.row.original;
-          return (
-            <SoftBox display="flex" alignItems="center" justifyContent="center" sx={{ cursor: 'pointer' }} onClick={() => router.push(`/Cliente/${c.id}`)}>
-              {statusBadge(c)}
-            </SoftBox>
-          );
-        },
-      },
-      {
-        id: 'created',
-        header: 'Created',
-        cell: (cell) => {
-          const c = cell.row.original;
-          return (
-            <SoftTypography variant="body2" sx={{ cursor: 'pointer' }} onClick={() => router.push(`/Cliente/${c.id}`)}>
-              {(() => {
-                const d = new Date(c.createdAt);
-                const dd = String(d.getDate()).padStart(2, '0');
-                const mm = String(d.getMonth() + 1).padStart(2, '0');
-                const yyyy = d.getFullYear();
-                return `${dd}/${mm}/${yyyy}`;
-              })()}
-            </SoftTypography>
-          );
-        },
-      },
-      {
-        id: 'actions',
-        header: () => (
-          <SoftBox display="flex" alignItems="center" justifyContent="end">
-            Actions
-          </SoftBox>
-        ),
-        enableSorting: false,
-        cell: (cell) => {
-          const c = cell.row.original;
-          return (
-            <SoftBox display="flex" alignItems="center" justifyContent="end" gap={1}>
-              <Tooltip title="Notes">
-                <SoftButton
-                  variant="contained"
-                  color="info"
-                  iconOnly
-                  size="small"
-                  onClick={() => router.push(`/Cliente/${c.id}?tab=notes`)}
-                >
-                  <NoteAltIcon />
-                </SoftButton>
-              </Tooltip>
-              <Tooltip title="Communication">
-                <SoftButton
-                  variant="contained"
-                  color="success"
-                  iconOnly
-                  size="small"
-                  onClick={() => router.push(`/Cliente/${c.id}?tab=communication`)}
-                >
-                  <MessageIcon />
-                </SoftButton>
-              </Tooltip>
-              <Tooltip title="Delete">
-                <SoftButton
-                  variant="contained"
-                  color="error"
-                  iconOnly
-                  size="small"
-                  onClick={() => {
-                    newSwal
-                      .fire({
-                        title: 'Are you sure?',
-                        text: `This will permanently delete ${c.fullName}. This action cannot be undone.`,
-                        showCancelButton: true,
-                        confirmButtonText: 'Yes, Delete',
-                        cancelButtonText: 'No, Cancel',
-                        reverseButtons: true,
-                        showLoaderOnConfirm: true,
-                        allowOutsideClick: () => !Swal.isLoading(),
-                      })
-                      .then(async (result) => {
-                        if (result.isConfirmed) {
-                          const ok = await deleteClient(c.id!);
-                          if (!ok) return;
-                          await fetchClients({ page, limit: size, search: filter });
-                          newSwal.fire('Deleted!', 'The client has been permanently removed.', 'success');
-                        }
-                      });
-                  }}
-                >
-                  <DeleteIcon />
-                </SoftButton>
-              </Tooltip>
-            </SoftBox>
-          );
-        },
-      },
+      case 'primaryEmail':
+        return {
+          id: config.id,
+          header: config.displayName,
+          cell: (cell) => {
+            const c = cell.row.original;
+            return (
+              <SoftBox sx={{ cursor: 'pointer' }} onClick={() => router.push(`/Cliente/${c.id}`)}>
+                <SoftTypography variant="body2">{c.primaryEmail}</SoftTypography>
+              </SoftBox>
+            );
+          },
+        };
 
-      // Removed actions column (edit/view). Delete can be managed from details page if needed.
-    ],
-    [visibleColumns, newSwal],
-  );
+      case 'primaryPhone':
+        return {
+          id: config.id,
+          header: config.displayName,
+          cell: (cell) => {
+            const c = cell.row.original;
+            return (
+              <SoftBox sx={{ cursor: 'pointer' }} onClick={() => router.push(`/Cliente/${c.id}`)}>
+                <SoftTypography variant="body2">{c.primaryPhone}</SoftTypography>
+              </SoftBox>
+            );
+          },
+        };
+
+      case 'clientStatus':
+        return {
+          id: config.id,
+          header: config.displayName,
+          cell: (cell) => {
+            const c = cell.row.original;
+            return (
+              <SoftBox display="flex" alignItems="center" justifyContent="center" sx={{ cursor: 'pointer' }} onClick={() => router.push(`/Cliente/${c.id}`)}>
+                {statusBadge(c)}
+              </SoftBox>
+            );
+          },
+        };
+
+      case 'createdAt':
+        return {
+          id: config.id,
+          header: config.displayName,
+          cell: (cell) => {
+            const c = cell.row.original;
+            return (
+              <SoftTypography variant="body2" sx={{ cursor: 'pointer' }} onClick={() => router.push(`/Cliente/${c.id}`)}>
+                {(() => {
+                  const d = new Date(c.createdAt);
+                  const dd = String(d.getDate()).padStart(2, '0');
+                  const mm = String(d.getMonth() + 1).padStart(2, '0');
+                  const yyyy = d.getFullYear();
+                  return `${dd}/${mm}/${yyyy}`;
+                })()}
+              </SoftTypography>
+            );
+          },
+        };
+
+      case 'actions':
+        return {
+          id: config.id,
+          header: () => (
+            <SoftBox display="flex" alignItems="center" justifyContent="end">
+              {config.displayName}
+            </SoftBox>
+          ),
+          enableSorting: false,
+          cell: (cell) => {
+            const c = cell.row.original;
+            return (
+              <SoftBox display="flex" alignItems="center" justifyContent="end" gap={1}>
+                <Tooltip title="Notes">
+                  <SoftButton
+                    variant="contained"
+                    color="info"
+                    iconOnly
+                    size="small"
+                    onClick={() => router.push(`/Cliente/${c.id}?tab=notes`)}
+                  >
+                    <NoteAltIcon />
+                  </SoftButton>
+                </Tooltip>
+                <Tooltip title="Communication">
+                  <SoftButton
+                    variant="contained"
+                    color="success"
+                    iconOnly
+                    size="small"
+                    onClick={() => router.push(`/Cliente/${c.id}?tab=communication`)}
+                  >
+                    <MessageIcon />
+                  </SoftButton>
+                </Tooltip>
+                <Tooltip title="Delete">
+                  <SoftButton
+                    variant="contained"
+                    color="error"
+                    iconOnly
+                    size="small"
+                    onClick={() => {
+                      newSwal
+                        .fire({
+                          title: 'Are you sure?',
+                          text: `This will permanently delete ${c.fullName}. This action cannot be undone.`,
+                          showCancelButton: true,
+                          confirmButtonText: 'Yes, Delete',
+                          cancelButtonText: 'No, Cancel',
+                          reverseButtons: true,
+                          showLoaderOnConfirm: true,
+                          allowOutsideClick: () => !Swal.isLoading(),
+                        })
+                        .then(async (result) => {
+                          if (result.isConfirmed) {
+                            const ok = await deleteClient(c.id!);
+                            if (!ok) return;
+                            await fetchClients({ page, limit: size, search: filter });
+                            newSwal.fire('Deleted!', 'The client has been permanently removed.', 'success');
+                          }
+                        });
+                    }}
+                  >
+                    <DeleteIcon />
+                  </SoftButton>
+                </Tooltip>
+              </SoftBox>
+            );
+          },
+        };
+
+      default:
+        return {
+          id: config.id,
+          header: config.displayName,
+          cell: () => <SoftTypography variant="body2">-</SoftTypography>,
+        };
+    }
+  };
+
+  // Helper function to render dynamic column
+  const renderDynamicColumn = (config: any): ColumnDef<Client> => {
+    // Find the column metadata to get dataType
+    const columnMetadata = columns.find((col) => col.columnName === config.fieldKey);
+    const dataType = columnMetadata?.dataType || 'string';
+
+    return {
+      id: config.id,
+      header: config.displayName,
+      cell: (cell) => {
+        const client = cell.row.original;
+        const value = client.dynamicFields?.[config.fieldKey];
+        return (
+          <DynamicFieldCell
+            value={value}
+            dataType={dataType}
+            onClick={() => router.push(`/Cliente/${client.id}`)}
+          />
+        );
+      },
+    };
+  };
+
+  // Generate columns based on user preferences
+  const cols = useMemo<ColumnDef<Client>[]>(() => {
+    // If preferences not loaded yet, return empty array or show loading
+    if (!preferences || preferences.length === 0) {
+      // Return default columns as fallback
+      return [
+        renderStaticColumn({ id: 'client', fieldKey: 'client', displayName: 'Client' }),
+        renderStaticColumn({ id: 'email', fieldKey: 'primaryEmail', displayName: 'Email' }),
+        renderStaticColumn({ id: 'phone', fieldKey: 'primaryPhone', displayName: 'Phone' }),
+        renderStaticColumn({ id: 'status', fieldKey: 'clientStatus', displayName: 'Case Status' }),
+        renderStaticColumn({ id: 'created', fieldKey: 'createdAt', displayName: 'Created' }),
+        renderStaticColumn({ id: 'actions', fieldKey: 'actions', displayName: 'Actions' }),
+      ];
+    }
+
+    return preferences
+      .filter((col) => col.isVisible)
+      .sort((a, b) => a.order - b.order)
+      .map((colConfig) => {
+        if (colConfig.fieldType === 'static') {
+          return renderStaticColumn(colConfig);
+        } else {
+          return renderDynamicColumn(colConfig);
+        }
+      });
+  }, [preferences, clients, columns, newSwal]);
 
   return (
     <SoftBox sx={{ transform: 'scale(0.8)', transformOrigin: 'top left', width: '125%' }}>
@@ -396,6 +475,14 @@ export default function ClientsPage() {
           <SoftBox p={3} pt={0}>
             <SoftBox mb={2} display="flex" justifyContent="flex-end">
               <SoftBox display="flex" alignItems="center" gap={1}>
+                <SoftButton 
+                  variant="outlined" 
+                  color="secondary" 
+                  onClick={() => setShowColumnCustomizer(true)} 
+                  startIcon={<SettingsIcon />}
+                >
+                  Customize Columns
+                </SoftButton>
                 <SoftButton variant="outlined" color="info" onClick={() => setShowFilters(!showFilters)} startIcon={<FilterIcon />}>
                   Filters
                 </SoftButton>
@@ -555,7 +642,13 @@ export default function ClientsPage() {
           />
         </Card>
       </SoftBox>
-      {/* Dialogs removed per new flow */}
+
+      {/* Column Customizer Dialog */}
+      <ColumnCustomizerDialog
+        open={showColumnCustomizer}
+        onClose={() => setShowColumnCustomizer(false)}
+        entityType="Client"
+      />
     </SoftBox>
   );
 }

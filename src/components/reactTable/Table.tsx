@@ -157,64 +157,93 @@ export const ReactTable = <T extends object>({
 					/>
 				</SoftBox>
 			</SoftBox>
-			<Table>
-				<SoftBox component="thead">
-					{getHeaderGroups().map((headerGroup) => (
-						<TableRow key={headerGroup.id}>
-							{headerGroup.headers.map((header) => (
-								<HeadCell
-									key={header.id}
-									sorted={
-										header.column.getCanSort() == false
-											? false
-											: header.column.getIsSorted() == false
-												? "none"
-												: header.column.getIsSorted()
-									}
-									width={"auto"}
-									onClick={header.column.getToggleSortingHandler()}
-								>
-									{header.isPlaceholder
-										? null
-										: flexRender(
-												header.column.columnDef.header,
-												header.getContext(),
-											)}
-								</HeadCell>
-							))}
-						</TableRow>
-					))}
-				</SoftBox>
-				<TableBody>
-					{getRowModel().rows.map((row, index) => (
-                    <TableRow
-                            key={`row_${index}`}
-                            className="border-b"
-                            hover
-                            sx={{
-                                cursor: "pointer",
-                                transition: "background-color 0.2s ease, transform 0.05s ease",
-                                "&:hover": {
-                                    backgroundColor: (theme) =>
-                                        theme.palette.mode === "dark"
-                                            ? "rgba(255,255,255,0.06)"
-                                            : "rgba(0,0,0,0.04)",
-                                    transform: "scale(1.002)",
-                                },
-                            }}
-                        >
-							{row.getVisibleCells().map((cell) => (
-								<TableCell
-									key={cell.id}
-									className="min-w-[150px] border-white/0 py-3 pr-4 text-sm font-bold text-navy-700 dark:text-white"
-								>
-									{flexRender(cell.column.columnDef.cell, cell.getContext())}
-								</TableCell>
-							))}
-						</TableRow>
-					))}
-				</TableBody>
-			</Table>
+			<TableContainer
+				sx={{
+					maxWidth: '100%',
+					overflowX: 'auto',
+					'&::-webkit-scrollbar': {
+						height: '8px',
+					},
+					'&::-webkit-scrollbar-thumb': {
+						backgroundColor: (theme) =>
+							theme.palette.mode === 'dark'
+								? 'rgba(255,255,255,0.2)'
+								: 'rgba(0,0,0,0.2)',
+						borderRadius: '4px',
+						'&:hover': {
+							backgroundColor: (theme) =>
+								theme.palette.mode === 'dark'
+									? 'rgba(255,255,255,0.3)'
+									: 'rgba(0,0,0,0.3)',
+						},
+					},
+					'&::-webkit-scrollbar-track': {
+						backgroundColor: (theme) =>
+							theme.palette.mode === 'dark'
+								? 'rgba(255,255,255,0.05)'
+								: 'rgba(0,0,0,0.05)',
+					},
+				}}
+			>
+				<Table sx={{ minWidth: 'max-content' }}>
+					<SoftBox component="thead">
+						{getHeaderGroups().map((headerGroup) => (
+							<TableRow key={headerGroup.id}>
+								{headerGroup.headers.map((header) => (
+									<HeadCell
+										key={header.id}
+										sorted={
+											header.column.getCanSort() == false
+												? false
+												: header.column.getIsSorted() == false
+													? "none"
+													: header.column.getIsSorted()
+										}
+										width={"auto"}
+										onClick={header.column.getToggleSortingHandler()}
+									>
+										{header.isPlaceholder
+											? null
+											: flexRender(
+													header.column.columnDef.header,
+													header.getContext(),
+												)}
+									</HeadCell>
+								))}
+							</TableRow>
+						))}
+					</SoftBox>
+					<TableBody>
+						{getRowModel().rows.map((row, index) => (
+	                    <TableRow
+	                            key={`row_${index}`}
+	                            className="border-b"
+	                            hover
+	                            sx={{
+	                                cursor: "pointer",
+	                                transition: "background-color 0.2s ease, transform 0.05s ease",
+	                                "&:hover": {
+	                                    backgroundColor: (theme) =>
+	                                        theme.palette.mode === "dark"
+	                                            ? "rgba(255,255,255,0.06)"
+	                                            : "rgba(0,0,0,0.04)",
+	                                    transform: "scale(1.002)",
+	                                },
+	                            }}
+	                        >
+								{row.getVisibleCells().map((cell) => (
+									<TableCell
+										key={cell.id}
+										className="min-w-[150px] border-white/0 py-3 pr-4 text-sm font-bold text-navy-700 dark:text-white"
+									>
+										{flexRender(cell.column.columnDef.cell, cell.getContext())}
+									</TableCell>
+								))}
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			</TableContainer>
 			<SoftBox
 				display="flex"
 				flexDirection={{ xs: "column", sm: "row" }}
