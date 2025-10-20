@@ -264,6 +264,7 @@ export const ReactTable = <T extends object>({
 				</SoftBox>
 				<Pagination
 					count={pages}
+					page={page}
 					color={sidenavColor as any}
 					variant="outlined"
 					onChange={(e, value) => {

@@ -81,14 +81,7 @@ export default function ClientsPage() {
     { value: 'Inactive', label: 'Inactive' },
   ];
 
-  // Company filter options
-  const companyFilterOptions: Option[] = [
-    { value: 'my-company', label: 'My Company' },
-    { value: 'all', label: 'All Companies' },
-  ];
-
   const [statusOption, setStatusOption] = useState<Option | null>(null);
-  const [companyFilterOption, setCompanyFilterOption] = useState<Option>(companyFilterOptions[0]); // Default to "My Company"
 
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
@@ -127,17 +120,14 @@ export default function ClientsPage() {
   }, []);
 
   useEffect(() => {
-    // Combined effect: refetch on filter/page/size/sort changes, but only after company filter is set
-    // This prevents duplicate initial fetches
-    if (companyFilterOption) {
-      fetchClients({ 
-        page, 
-        limit: size, 
-        search: filter, 
-        companyFilter: companyFilterOption.value as 'my-company' | 'all' 
-      });
-    }
-  }, [filter, page, size, sort, companyFilterOption]);
+    // Combined effect: refetch on filter/page/size/sort changes
+    fetchClients({
+      page,
+      limit: size,
+      search: filter,
+      companyFilter: 'all'
+    });
+  }, [filter, page, size, sort]);
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -147,19 +137,16 @@ export default function ClientsPage() {
     return () => clearTimeout(timeoutId);
   }, [localSearch]);
 
-  // Update search filters when company filter changes (but fetchClients is handled above)
+  // Set default company filter to 'all'
   useEffect(() => {
-    if (companyFilterOption) {
-      updateSearchFilters({ companyFilter: companyFilterOption.value as 'my-company' | 'all' });
-    }
-  }, [companyFilterOption]);
+    updateSearchFilters({ companyFilter: 'all' });
+  }, []);
 
   // show count for active filters (excluding free-text search)
   const activeFiltersCount = [
     statusOption?.value ? 1 : 0,
     dateFrom ? 1 : 0,
     dateTo ? 1 : 0,
-    companyFilterOption?.value === 'all' ? 1 : 0,
   ].reduce((a, b) => a + b, 0);
 
   // No client-side filtering needed since case type field was removed
@@ -509,32 +496,6 @@ export default function ClientsPage() {
                     />
                   </Grid>
 
-                  <Grid size={{ xs: 12, md: 4 }}>
-                    <SoftBox mb={1} ml={0.5} lineHeight={0} display="inline-block">
-                      <SoftTypography component="label" variant="caption" fontWeight="bold">
-                        Company Filter
-                      </SoftTypography>
-                    </SoftBox>
-                    <SoftBox display="flex" gap={1} alignItems="center">
-                      <SoftSelect
-                        placeholder="Select company filter"
-                        value={companyFilterOption}
-                        options={companyFilterOptions}
-                        onChange={(opt: Option | null) => setCompanyFilterOption(opt || companyFilterOptions[0])}
-                      />
-                      <Tooltip title="Refresh client list">
-                        <SoftButton
-                          variant="outlined"
-                          color="info"
-                          iconOnly
-                          size="small"
-                          onClick={() => fetchClients({ page, limit: size, search: filter, companyFilter: companyFilterOption.value as 'my-company' | 'all' })}
-                        >
-                          <RefreshIcon />
-                        </SoftButton>
-                      </Tooltip>
-                    </SoftBox>
-                  </Grid>
 
                   {showFilters && (
                     <>
@@ -610,7 +571,6 @@ export default function ClientsPage() {
                               setDateTo('');
                               setLocalSearch('');
                               setFilter('');
-                              setCompanyFilterOption(companyFilterOptions[0]); // Reset to "My Company"
                               fetchClients({ page: 1 });
                             }}
                           >
